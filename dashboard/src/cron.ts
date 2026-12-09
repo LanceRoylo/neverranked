@@ -747,9 +747,17 @@ export async function runCitationDispatch(env: Env): Promise<void> {
   // ran. That silence read as an engine outage when it was collateral damage
   // from our own dispatch shape. Reading the instrument must not be blocked
   // by the measurement it exists to qualify.
+  //
+  // SKIPPED WHEN NOTHING IS MEASURED (2026-12-08). With no armed keywords the
+  // sweep below dispatches nothing, and five paid calls a day to qualify an
+  // empty measurement is spend with no purpose.
   try {
-    const { checkInstrumentVersions } = await import("./lib/instrument-check");
-    await checkInstrumentVersions(env);
+    const { checkInstrumentVersions, hasActiveMeasurement } = await import("./lib/instrument-check");
+    if (await hasActiveMeasurement(env)) {
+      await checkInstrumentVersions(env);
+    } else {
+      console.log("[cron daily] instrument probe skipped: no active citation keywords");
+    }
   } catch (e) {
     console.log(`[cron daily] instrument probe failed: ${e instanceof Error ? e.message : String(e)}`);
   }

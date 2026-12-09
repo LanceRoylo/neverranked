@@ -47,6 +47,9 @@ const SIGNAL_ROWS: SignalRowMeta[] = [
 function statusFor(sig: SignalResult | undefined, shipped: boolean): "good" | "warn" | "bad" | "soon" {
   if (!shipped) return "soon";
   if (!sig) return "bad";
+  // Weight 0 with an error = deliberately not run (light audit, or a paid
+  // check skipped in a public view). Not checked is not absent: grey, not red.
+  if (sig.error && sig.weight === 0) return "soon";
   if (sig.error) return "bad";
   if (sig.present) return "good";
   // Partial-credit cases: if Org schema has SOME completeness but
@@ -214,7 +217,7 @@ function renderSignalGrid(audit: PartialEntityAudit): string {
 
     let evidenceText = "";
     if (status === "soon") {
-      evidenceText = "shipping next";
+      evidenceText = meta.shipped ? "not checked in this view" : "shipping next";
     } else if (sig) {
       const ev = (sig.evidence ?? {}) as Record<string, unknown>;
       if (meta.key === "wikidata") {

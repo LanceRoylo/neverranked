@@ -405,7 +405,8 @@ export default {
       }
       const { auditEntityGraphPartial } = await import("./entity-graph");
       const { renderEntityAuditCard } = await import("./entity-graph-render");
-      const audit = await auditEntityGraphPartial(env, brand, domain);
+      // Public and unauthenticated: never run the paid DataForSEO signal here.
+      const audit = await auditEntityGraphPartial(env, brand, domain, { paidSignals: false });
       // Iframe-tuned shell: transparent body so the parent page's
       // background shows through, no min-height fill, tighter padding.
       // Cache 30 minutes so a popular pitch URL doesn't re-run the
