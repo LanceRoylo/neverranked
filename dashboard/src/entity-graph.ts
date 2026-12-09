@@ -687,11 +687,27 @@ export interface PartialEntityAudit {
   // entity_score / entity_max out of 100.
 }
 
+/** Marker for a signal deliberately not run because it costs money. Weight 0
+ *  so it leaves both the score and the max; the card shows it as not checked
+ *  rather than as absent. */
+export const SKIPPED_PAID_SIGNAL = "skipped: paid check not run in this view";
+
+export interface EntityAuditOptions {
+  /** false = never call a paid API (DataForSEO brand_consistency). The public
+   *  /embed/entity-audit route passes false: it has no auth, and any new
+   *  brand= value is a cache miss, so a paid call there is spend anyone on
+   *  the internet can trigger (closed 2026-12-08, zero spend while there are
+   *  no paying customers). Default true keeps every authenticated caller. */
+  paidSignals?: boolean;
+}
+
 export async function auditEntityGraphPartial(
   env: Env,
   brand: string,
   domain: string,
+  opts: EntityAuditOptions = {},
 ): Promise<PartialEntityAudit> {
+  const paidSignals = opts.paidSignals !== false;
   // Wikidata first so its sitelink can short-circuit Wikipedia.
   // The four parallel groups: Wikidata, on-page (3 signals), about-page,
   // brand-consistency-SERP. None depends on the others to start.
@@ -699,7 +715,9 @@ export async function auditEntityGraphPartial(
     checkWikidata(brand, domain),
     auditOnPageSignals(domain),
     checkAboutAuthority(domain),
-    checkBrandConsistency(brand, domain, env),
+    paidSignals
+      ? checkBrandConsistency(brand, domain, env)
+      : Promise.resolve<SignalResult>({ present: false, weight: 0, error: SKIPPED_PAID_SIGNAL }),
   ]);
   const wikipedia = await checkWikipedia(brand, wikidata);
   const signalsBase: Partial<Record<SignalKey, SignalResult>> = {

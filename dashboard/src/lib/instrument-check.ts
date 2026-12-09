@@ -36,6 +36,24 @@ import type { Env } from "../types";
 import { resolveGemmaProvider } from "../citations";
 import { createAlertIfFresh } from "../admin-alerts";
 
+/** True when at least one citation keyword is armed. The daily probe exists
+ *  to qualify that day's measurement, so with nothing measured it has nothing
+ *  to qualify and its five paid calls are pure spend. Added 2026-12-08 when
+ *  all measurement was switched off (no paying customers). A failed read
+ *  returns true: the previous behavior, a few cents, rather than a silent
+ *  probe outage on a day the sweep does run. */
+export async function hasActiveMeasurement(env: Env): Promise<boolean> {
+  try {
+    const row = await env.DB.prepare(
+      "SELECT 1 AS x FROM citation_keywords WHERE active = 1 LIMIT 1",
+    ).first<{ x: number }>();
+    return row !== null && row !== undefined;
+  } catch (e) {
+    console.log(`[instrument-probe] could not read citation_keywords, probing anyway: ${e instanceof Error ? e.message : String(e)}`);
+    return true;
+  }
+}
+
 /** version === null means the probe RAN and FAILED. That is a signal, not
  *  an absence: it is how a dead key, a retired model or an exhausted spend
  *  limit shows up here. It must never be silently discarded. */
