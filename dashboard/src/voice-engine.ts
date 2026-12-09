@@ -10,14 +10,16 @@
  * caching is enabled on the system-prompt side of each call to reduce
  * token spend when the same profile is reused across multiple drafts.
  *
- * Model: claude-sonnet-4-5 (latest Sonnet at build time). If the model
+ * Model: SONNET_MODEL from lib/sonnet.ts (claude-sonnet-4-5 until its
+ * 2026-11-30 retirement, claude-sonnet-5-5 since). If the model
  * gets deprecated, update the MODEL constant below -- no other code
  * changes required.
  */
 
+import { SONNET_MODEL, SONNET_NO_THINKING, responseText } from "./lib/sonnet";
 import type { Env, VoiceSample, VoiceFingerprintData } from "./types";
 
-const MODEL = "claude-sonnet-4-5";
+const MODEL = SONNET_MODEL;
 const ANTHROPIC_VERSION = "2023-06-01";
 const MAX_SAMPLE_CHARS = 40000; // per request, safe under 200k context
 const MAX_DRAFT_CHARS = 12000;
@@ -37,6 +39,11 @@ interface MessageResponse {
   usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number };
 }
 
+function withoutTemperature(req: MessageRequest): Omit<MessageRequest, "temperature"> {
+  const { temperature: _t, ...rest } = req;
+  return rest;
+}
+
 async function callAnthropic(env: Env, req: MessageRequest): Promise<MessageResponse> {
   if (!env.ANTHROPIC_API_KEY) {
     throw new Error("ANTHROPIC_API_KEY not set. Voice engine is disabled until it's added via wrangler secret.");
@@ -48,7 +55,9 @@ async function callAnthropic(env: Env, req: MessageRequest): Promise<MessageResp
       "x-api-key": env.ANTHROPIC_API_KEY,
       "anthropic-version": ANTHROPIC_VERSION,
     },
-    body: JSON.stringify({ model: MODEL, ...req }),
+    // Sonnet 5.5 rejects a non-default temperature, so callers' values are
+    // dropped here rather than at each call site.
+    body: JSON.stringify({ model: MODEL, ...withoutTemperature(req), thinking: SONNET_NO_THINKING }),
     signal: AbortSignal.timeout(60_000),
   });
   if (!resp.ok) {
@@ -133,7 +142,7 @@ export async function extractVoiceProfile(
     temperature: 0.3,
   });
 
-  const text = (resp.content[0] && resp.content[0].type === "text") ? resp.content[0].text : "";
+  const text = responseText(resp, "voice-engine");
   const parsed = parseJsonFromText(text) as VoiceFingerprintData;
 
   // Defensive normalization
@@ -238,7 +247,7 @@ ${(profile.structural_preferences || []).map((x) => "- " + x).join("\n") || "- (
       max_tokens: 3500,
       temperature: 0.6,
     });
-    const t = (resp.content[0] && resp.content[0].type === "text") ? resp.content[0].text : "";
+    const t = responseText(resp, "voice-engine");
     return t.trim();
   };
 
@@ -325,7 +334,7 @@ export async function scoreDraftAgainstProfile(
       max_tokens: 400,
       temperature: 0.2,
     });
-    const text = (resp.content[0] && resp.content[0].type === "text") ? resp.content[0].text : "";
+    const text = responseText(resp, "voice-engine");
     const parsed = parseJsonFromText(text) as { score?: unknown; justification?: unknown };
     const raw = typeof parsed.score === "number" ? parsed.score : Number(parsed.score);
     const score = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw as number))) : null;

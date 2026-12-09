@@ -16,11 +16,12 @@
  * exactly why a draft needs attention.
  */
 
+import { SONNET_MODEL, SONNET_NO_THINKING, responseText } from "./lib/sonnet";
 import type { Env } from "./types";
 
 // Claude Sonnet 4.5 lives in voice-engine; we hit the same API directly
 // here to keep the QA module self-contained and easier to swap later.
-const MODEL = "claude-sonnet-4-5";
+const MODEL = SONNET_MODEL;
 const ANTHROPIC_VERSION = "2023-06-01";
 
 // ---------- public types ----------
@@ -162,7 +163,7 @@ async function runClaudeQaPass(
     body: JSON.stringify({
       model: MODEL,
       max_tokens: 3000,
-      temperature: 0.2,
+      thinking: SONNET_NO_THINKING,
       system: [
         {
           type: "text",
@@ -188,8 +189,8 @@ async function runClaudeQaPass(
     return { brandSafetyFlags: [], factClaims: [] };
   }
 
-  const data = await resp.json<{ content: { type: string; text: string }[] }>();
-  const text = data.content?.[0]?.text || "";
+  const data = await resp.json<{ content: { type: string; text?: string }[]; stop_reason?: string }>();
+  const text = responseText(data, "content-qa");
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const raw = fence ? fence[1] : text;
   const firstBrace = raw.search(/[{[]/);

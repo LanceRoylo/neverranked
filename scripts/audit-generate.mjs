@@ -126,13 +126,16 @@ function getClaudeApiKey() {
   throw new Error('ANTHROPIC_API_KEY not set and no fallback found');
 }
 
-const MODEL = 'claude-sonnet-4-5-20250929';
+// claude-sonnet-4-5 was retired 2026-11-30 (404). Sonnet 5.5's no-thinking
+// setting keeps max_tokens as the reply budget; it rejects temperature.
+const MODEL = 'claude-sonnet-5-5';
 
 function callClaude(prompt, maxTokens = 4000) {
   const apiKey = getClaudeApiKey();
   const body = JSON.stringify({
     model: MODEL,
     max_tokens: maxTokens,
+    thinking: { type: 'between_tools' },
     messages: [{ role: 'user', content: prompt }],
   });
 
@@ -154,7 +157,7 @@ function callClaude(prompt, maxTokens = 4000) {
         try {
           const parsed = JSON.parse(raw);
           if (parsed.error) return rejectP(new Error(`Claude: ${parsed.error.message || JSON.stringify(parsed.error)}`));
-          resolveP(parsed.content?.[0]?.text || '');
+          resolveP((parsed.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(''));
         } catch (e) {
           rejectP(new Error('Bad JSON from Claude: ' + raw.slice(0, 200)));
         }

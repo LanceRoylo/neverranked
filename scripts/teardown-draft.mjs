@@ -92,8 +92,10 @@ function getClaudeApiKey() {
 function callClaude(prompt, maxTokens = 1500) {
   const apiKey = getClaudeApiKey();
   const body = JSON.stringify({
-    model: 'claude-sonnet-4-5-20250929',
+    // claude-sonnet-4-5 was retired 2026-11-30 (404).
+    model: 'claude-sonnet-5-5',
     max_tokens: maxTokens,
+    thinking: { type: 'between_tools' },
     messages: [{ role: 'user', content: prompt }],
   });
   return new Promise((resolveP, rejectP) => {
@@ -114,7 +116,7 @@ function callClaude(prompt, maxTokens = 1500) {
         try {
           const p = JSON.parse(raw);
           if (p.error) return rejectP(new Error(`Claude: ${p.error.message || JSON.stringify(p.error)}`));
-          resolveP(p.content?.[0]?.text || '');
+          resolveP((p.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(''));
         } catch (e) { rejectP(new Error('Bad JSON: ' + raw.slice(0, 200))); }
       });
     });

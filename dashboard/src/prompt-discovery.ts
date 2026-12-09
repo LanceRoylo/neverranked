@@ -22,10 +22,11 @@
  * have to fight a flag).
  */
 
+import { SONNET_MODEL, SONNET_NO_THINKING, responseText } from "./lib/sonnet";
 import type { Env } from "./types";
 import { addInboxItem } from "./admin-inbox";
 
-const MODEL = "claude-sonnet-4-5";
+const MODEL = SONNET_MODEL;
 const ANTHROPIC_VERSION = "2023-06-01";
 
 interface ScanSummary {
@@ -156,7 +157,7 @@ async function callSonnet(env: Env, userMessage: string, count: number): Promise
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: userMessage + `\n\nReturn exactly ${count} prompts.` }],
       max_tokens: 2200,
-      temperature: 0.7,
+      thinking: SONNET_NO_THINKING,
     }),
     signal: AbortSignal.timeout(40_000),
   });
@@ -164,8 +165,8 @@ async function callSonnet(env: Env, userMessage: string, count: number): Promise
     const txt = await resp.text();
     throw new Error(`Anthropic ${resp.status}: ${txt.slice(0, 300)}`);
   }
-  const json = await resp.json() as { content: { type: string; text: string }[] };
-  return json.content[0]?.text ?? "";
+  const json = await resp.json() as { content: { type: string; text?: string }[]; stop_reason?: string };
+  return responseText(json, "prompt-discovery");
 }
 
 function parsePrompts(raw: string): GeneratedPrompt[] {
