@@ -16,6 +16,7 @@
 // memo say so explicitly, and the human approval step is where Lance
 // reorders, rewrites, or discards it. The judgment stays his.
 
+import { SONNET_MODEL, SONNET_NO_THINKING, responseText } from "./sonnet";
 import type { Env } from "../types";
 import { gatherMemoInputs, type MemoInputs } from "./memo-inputs";
 import { checkHumanTone } from "../human-tone-guard";
@@ -23,7 +24,7 @@ import type { DeliverableVerdict } from "./deliverable-judge";
 
 const ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
-const MODEL = "claude-sonnet-4-5";
+const MODEL = SONNET_MODEL;
 
 const MEMO_AUTHOR_SYSTEM = `You are drafting a NeverRanked monthly research memo in the voice of Lance Roylo, the founder. This memo is the ACTION layer of the product: it tells the customer what their AI-citation measurement shows and what to prioritize about it. It is the one place prioritization is allowed to live, so it may be prescriptive.
 
@@ -384,13 +385,13 @@ async function callClaude(env: Env, userPayload: string): Promise<string> {
       // correctly refused the fragment, so the ceiling was spending a full
       // generation to produce something unusable.
       max_tokens: 4000,
-      temperature: 0.4,
+      thinking: SONNET_NO_THINKING,
     }),
     signal: AbortSignal.timeout(90_000),
   });
   if (!resp.ok) throw new Error(`Anthropic ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
-  const json = (await resp.json()) as { content: { type: string; text?: string }[] };
-  return json.content.filter((b) => b.type === "text" && b.text).map((b) => b.text).join("").trim();
+  const json = (await resp.json()) as { content: { type: string; text?: string }[]; stop_reason?: string };
+  return responseText(json, "memo-generator").trim();
 }
 
 function parseDraft(raw: string): { title: string; body_markdown: string } | null {

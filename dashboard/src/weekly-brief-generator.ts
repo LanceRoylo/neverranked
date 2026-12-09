@@ -20,6 +20,7 @@
  * leaking identifying detail.
  */
 
+import { SONNET_MODEL, SONNET_NO_THINKING, responseText } from "./lib/sonnet";
 import type { Env } from "./types";
 import { computeComparison, describeMovement, publicReason, publicEventLine, type ComparisonResult } from "./lib/compare-periods";
 // Re-exported: they moved to compare-periods so the client memo uses the same ones.
@@ -27,7 +28,7 @@ export { publicReason, publicEventLine } from "./lib/compare-periods";
 import { addInboxItem } from "./admin-inbox";
 import { engineLayer, isControlEngine } from "./lib/engine-layer";
 
-const MODEL = "claude-sonnet-4-5";
+const MODEL = SONNET_MODEL;
 const ANTHROPIC_VERSION = "2023-06-01";
 
 /**
@@ -679,7 +680,7 @@ async function callClaude(env: Env, userMessage: string): Promise<string> {
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: userMessage }],
       max_tokens: 4000,
-      temperature: 0.6,
+      thinking: SONNET_NO_THINKING,
     }),
     signal: AbortSignal.timeout(60_000),
   });
@@ -687,8 +688,8 @@ async function callClaude(env: Env, userMessage: string): Promise<string> {
     const txt = await resp.text();
     throw new Error(`Anthropic ${resp.status}: ${txt.slice(0, 300)}`);
   }
-  const json = await resp.json() as { content: { type: string; text: string }[] };
-  return json.content[0]?.text ?? "";
+  const json = await resp.json() as { content: { type: string; text?: string }[]; stop_reason?: string };
+  return responseText(json, "weekly-brief");
 }
 
 function parseBrief(raw: string): GeneratedBrief | null {

@@ -38,6 +38,7 @@
  * up on their next crawl. No Reddit account required.
  */
 
+import { SONNET_MODEL, SONNET_NO_THINKING, responseText } from "./lib/sonnet";
 import type { Env } from "./types";
 
 /**
@@ -608,18 +609,18 @@ Return JSON only.`;
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-5",
+      model: SONNET_MODEL,
       system: [{ type: "text", text: ANSWER_SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: userMessage }],
       max_tokens: 3500,
-      temperature: 0.2,
+      thinking: SONNET_NO_THINKING,
     }),
     signal: AbortSignal.timeout(60_000),
   });
   if (!resp.ok) throw new Error(`Claude FAQ: ${resp.status} ${await resp.text()}`);
 
-  const json = (await resp.json()) as { content: { type: string; text: string }[] };
-  const raw = json.content?.[0]?.text || "";
+  const json = (await resp.json()) as { content: { type: string; text?: string }[]; stop_reason?: string };
+  const raw = responseText(json, "reddit-faq");
   const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
   const m = cleaned.match(/\{[\s\S]*\}/);
   if (!m) return [];

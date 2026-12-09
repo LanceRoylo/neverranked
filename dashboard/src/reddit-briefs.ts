@@ -31,6 +31,7 @@
  *   5. Persist to reddit_briefs (UNIQUE per client+thread, idempotent)
  */
 
+import { SONNET_MODEL, SONNET_NO_THINKING, responseText } from "./lib/sonnet";
 import type {
   Env,
   RedditBriefData,
@@ -38,7 +39,7 @@ import type {
   VoiceFingerprintData,
 } from "./types";
 
-const MODEL = "claude-sonnet-4-5";
+const MODEL = SONNET_MODEL;
 const ANTHROPIC_VERSION = "2023-06-01";
 const NORMS_TTL_SECONDS = 7 * 86400;
 // Reddit blocks default fetch UAs. Use a descriptive one per their guidance.
@@ -175,7 +176,7 @@ async function callAnthropic(env: Env, system: string, user: string): Promise<st
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: user }],
       max_tokens: 1500,
-      temperature: 0.4,
+      thinking: SONNET_NO_THINKING,
     }),
     signal: AbortSignal.timeout(60_000),
   });
@@ -184,7 +185,7 @@ async function callAnthropic(env: Env, system: string, user: string): Promise<st
     throw new Error(`Anthropic API ${resp.status}: ${txt.slice(0, 500)}`);
   }
   const json = (await resp.json()) as MessageResponse;
-  return json.content[0]?.text ?? "";
+  return responseText(json, "reddit-briefs");
 }
 
 const BRIEF_SYSTEM = `You are a strategic editor briefing a real human practitioner who is about to reply to a Reddit thread.

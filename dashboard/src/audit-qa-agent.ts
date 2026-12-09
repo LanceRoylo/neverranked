@@ -23,10 +23,11 @@
  * tuning admin_inbox alerts when a category's failure rate spikes.
  */
 
+import { SONNET_MODEL, SONNET_NO_THINKING, responseText } from "./lib/sonnet";
 import type { Env } from "./types";
 
 const ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
-const QA_MODEL = "claude-sonnet-4-5";
+const QA_MODEL = SONNET_MODEL;
 const ANTHROPIC_VERSION = "2023-06-01";
 const QA_TIMEOUT_MS = 45_000;
 
@@ -166,7 +167,7 @@ export async function runAuditQa(env: Env, inputs: QaInputs): Promise<QaRunResul
         system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: userMessage }],
         max_tokens: 2000,
-        temperature: 0.0, // QA wants deterministic
+        thinking: SONNET_NO_THINKING,
       }),
       signal: AbortSignal.timeout(QA_TIMEOUT_MS),
     });
@@ -174,8 +175,8 @@ export async function runAuditQa(env: Env, inputs: QaInputs): Promise<QaRunResul
       const body = await resp.text();
       throw new Error(`Anthropic ${resp.status}: ${body.slice(0, 300)}`);
     }
-    const json = await resp.json() as { content: Array<{ type: string; text: string }> };
-    raw = json.content[0]?.text ?? "";
+    const json = await resp.json() as { content: Array<{ type: string; text?: string }>; stop_reason?: string };
+    raw = responseText(json, "audit-qa");
   } catch (e) {
     console.log(`[audit-qa] call failed: ${e instanceof Error ? e.message : e}`);
     return {

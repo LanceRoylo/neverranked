@@ -12,6 +12,7 @@
  * formulaic openers, no three-adjective lists.
  */
 
+import { SONNET_MODEL, SONNET_NO_THINKING, responseText } from "../lib/sonnet";
 import type { Env } from "../types";
 
 export interface PreviewInput {
@@ -249,11 +250,11 @@ Write the brief. Use the company name and domain throughout where natural. Lead 
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-5",
+      model: SONNET_MODEL,
       system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: userMessage }],
       max_tokens: 2200,
-      temperature: 0.5,
+      thinking: SONNET_NO_THINKING,
     }),
     signal: AbortSignal.timeout(45_000),
   });
@@ -262,8 +263,8 @@ Write the brief. Use the company name and domain throughout where natural. Lead 
     return null;
   }
 
-  const json = (await resp.json()) as { content: { type: string; text: string }[] };
-  const raw = json.content?.[0]?.text || "";
+  const json = (await resp.json()) as { content: { type: string; text?: string }[]; stop_reason?: string };
+  const raw = responseText(json, "preview-generator");
   const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
   const m = cleaned.match(/\{[\s\S]*\}/);
   if (!m) return null;

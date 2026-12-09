@@ -21,6 +21,7 @@
  *   needs grounding in real category data, not LLM guesses.
  */
 
+import { SONNET_MODEL, SONNET_NO_THINKING, responseText } from "./lib/sonnet";
 import type { Env } from "./types";
 import { auditEntityGraphPartial, auditEntityGraphLight, type PartialEntityAudit, type RecommendedAction } from "./entity-graph";
 import { renderEntityAuditCard } from "./entity-graph-render";
@@ -28,7 +29,7 @@ import { renderGauge } from "./visuals";
 import { multiPassValidate } from "./lib/multi-pass";
 
 const ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
-const PROSE_MODEL = "claude-sonnet-4-5"; // higher-quality prose gen
+const PROSE_MODEL = SONNET_MODEL; // higher-quality prose gen
 const ANTHROPIC_VERSION = "2023-06-01";
 const USER_AGENT = "NeverRanked-AuditTemplate/0.1 (lance@neverranked.com)";
 const TIMEOUT_MS = 30_000;
@@ -204,7 +205,7 @@ async function callClaude(env: Env, system: string, user: string, maxTokens: num
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: user }],
       max_tokens: maxTokens,
-      temperature: 0.4,
+      thinking: SONNET_NO_THINKING,
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -212,8 +213,8 @@ async function callClaude(env: Env, system: string, user: string, maxTokens: num
     const body = await r.text();
     throw new Error(`Anthropic ${r.status}: ${body.slice(0, 300)}`);
   }
-  const json = await r.json() as { content: Array<{ type: string; text: string }> };
-  return json.content[0]?.text ?? "";
+  const json = await r.json() as { content: Array<{ type: string; text?: string }>; stop_reason?: string };
+  return responseText(json, "audit-template");
 }
 
 const HM_VOICE_RULES = `
