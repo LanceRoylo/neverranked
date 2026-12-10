@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08T23:26:41.861Z",
+  "updated": "2026-12-10T02:48:19.212Z",
   "checks": {
     "citation_runs": {
       "status": "OK",
@@ -39,7 +39,7 @@
     "engine-coverage": {
       "status": "FAIL",
       "since": "2026-12-02",
-      "lastAlerted": "2026-12-02"
+      "lastAlerted": "2026-12-10"
     },
     "nightly-prep": {
       "status": "OK",
