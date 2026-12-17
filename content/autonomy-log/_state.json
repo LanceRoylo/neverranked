@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-16T20:57:56.350Z",
+  "updated": "2026-12-17T17:52:03.469Z",
   "checks": {
     "citation_runs": {
-      "status": "OK",
-      "since": null,
-      "lastAlerted": null
+      "status": "STALE",
+      "since": "2026-12-17",
+      "lastAlerted": "2026-12-17"
     },
     "scan_results": {
       "status": "OK",
@@ -39,7 +39,7 @@
     "engine-coverage": {
       "status": "FAIL",
       "since": "2026-12-02",
-      "lastAlerted": "2026-12-10"
+      "lastAlerted": "2026-12-17"
     },
     "nightly-prep": {
       "status": "OK",
